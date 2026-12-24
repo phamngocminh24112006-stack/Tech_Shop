@@ -1,14 +1,13 @@
-import 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import Navbar from './components/Navbar';
-import Home from './pages/Home';
-import Cart from './pages/Cart';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Checkout from './pages/Checkout';
-import Orders from './pages/Orders';
-import ProductDetail from './pages/ProductDetail';
-import AdminDashboard from './pages/AdminDashboard';
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import Navbar from "./components/Navbar";
+import Home from "./pages/Home";
+import Cart from "./pages/Cart";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Checkout from "./pages/Checkout";
+import Orders from "./pages/Orders";
+import ProductDetail from "./pages/ProductDetail";
+import AdminDashboard from "./pages/AdminDashboard";
 
 function App() {
   return (
@@ -25,10 +24,9 @@ function App() {
             <Route path="/orders" element={<Orders />} />
             <Route path="/product/:id" element={<ProductDetail />} />
             <Route path="/admin" element={<AdminDashboard />} />
-            {/* Các route tiếp theo sẽ thêm ở đây: /checkout, /orders, /admin */}
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
-        {/* Nếu bạn có Footer, import và đặt ở đây */}
       </div>
     </Router>
   );

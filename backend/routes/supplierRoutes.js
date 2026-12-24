@@ -3,56 +3,62 @@ const router = express.Router();
 const db = require("../config/db");
 const auth = require("../middleware/authMiddleware");
 
-// GET / - Get all suppliers (Admin only)
-router.get("/", auth.admin, async (req, res) => {
+// GET / - Get all suppliers (Staff & Admin)
+router.get("/", auth.staffOrAdmin, async (req, res) => {
   try {
-    const result = await db.query(
-      "SELECT * FROM supplier ORDER BY supplier_id"
-    );
-    res.json(result.rows);
+    const result = await db.query("SELECT * FROM supplier ORDER BY supplier_id");
+    return res.status(200).json(result.rows);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({
+    console.error("Fetch suppliers error:", err.message);
+    return res.status(500).json({
       message: "Lỗi lấy danh sách nhà cung cấp",
-      error: err.message
+      error: err.message,
     });
   }
 });
 
-// GET /inventory - Get inventory supply history logs (Admin only)
-router.get("/inventory", auth.admin, async (req, res) => {
+// GET /inventory - Get inventory supply history logs (Staff & Admin)
+router.get("/inventory", auth.staffOrAdmin, async (req, res) => {
   try {
     const result = await db.query(
       `
       SELECT i.create_at, i.supplier_id, i.product_id, i.quantity,
-             s.name as supplier_name, p.name as product_name
+             s.name AS supplier_name, p.name AS product_name
       FROM inventory i
       JOIN supplier s ON i.supplier_id = s.supplier_id
       JOIN product p ON i.product_id = p.product_id
       ORDER BY i.create_at DESC
       `
     );
-    res.json(result.rows);
+    return res.status(200).json(result.rows);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({
+    console.error("Fetch inventory logs error:", err.message);
+    return res.status(500).json({
       message: "Lỗi lấy nhật ký nhập kho",
-      error: err.message
+      error: err.message,
     });
   }
 });
 
-// POST /inventory - Record a new inventory supply (Restock) (Admin only)
-router.post("/inventory", auth.admin, async (req, res) => {
+// POST /inventory - Record a new inventory supply (Restock) (Staff & Admin)
+router.post("/inventory", auth.staffOrAdmin, async (req, res) => {
+  const supplier_id = Number(req.body.supplier_id);
+  const product_id = Number(req.body.product_id);
+  const quantity = Number(req.body.quantity);
+
+  if (
+    !Number.isInteger(supplier_id) ||
+    supplier_id <= 0 ||
+    !Number.isInteger(product_id) ||
+    product_id <= 0 ||
+    !Number.isInteger(quantity) ||
+    quantity <= 0
+  ) {
+    return res.status(400).json({ message: "Thông tin nhập kho không hợp lệ" });
+  }
+
   const client = await db.connect();
   try {
-    const { supplier_id, product_id, quantity } = req.body;
-
-    if (!supplier_id || !product_id || !quantity || quantity <= 0) {
-      return res.status(400).json({ message: "Thông tin nhập kho không hợp lệ" });
-    }
-
-    // Begin Transaction
     await client.query("BEGIN");
 
     // 1. Insert into inventory log
@@ -80,20 +86,24 @@ router.post("/inventory", auth.admin, async (req, res) => {
       return res.status(404).json({ message: "Không tìm thấy sản phẩm" });
     }
 
-    // Commit Transaction
     await client.query("COMMIT");
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Nhập hàng vào kho thành công",
-      product: productUpdate.rows[0]
+      product: productUpdate.rows[0],
     });
-
   } catch (err) {
     await client.query("ROLLBACK");
-    console.error("Inventory Restock Transaction Error:", err);
-    res.status(500).json({
+    console.error("Inventory Restock Transaction Error:", err.message);
+    if (err.code === "23503") {
+      return res.status(404).json({
+        message: "Nhà cung cấp hoặc sản phẩm không tồn tại",
+        error: err.message,
+      });
+    }
+    return res.status(500).json({
       message: "Lỗi hệ thống khi nhập hàng",
-      error: err.message
+      error: err.message,
     });
   } finally {
     client.release();
